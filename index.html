@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>RakshaCam — Smart CCTV That Catches Motion & Saves Clips Automatically</title>
+<meta name="description" content="RakshaCam turns your phone or laptop camera into a smart CCTV: automatic motion detection, auto-recorded event clips, snapshots, alerts and an evidence library — right in your browser.">
+<meta property="og:title" content="RakshaCam — Smart CCTV, Automatic Clips">
+<meta property="og:description" content="Motion detected? RakshaCam automatically records and saves the clip. No app install.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230b120e'/%3E%3Ccircle cx='50' cy='50' r='26' fill='none' stroke='%233ddc84' stroke-width='8'/%3E%3Ccircle cx='50' cy='50' r='10' fill='%23ff4d4d'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+<header class="topbar">
+  <a class="brand" href="#"><span class="brand-mark" aria-hidden="true"></span>Raksha<em>Cam</em></a>
+  <div class="top-actions">
+    <span class="pill" id="clock">--:--:--</span>
+    <span class="pill status-pill" id="sysStatus"><i></i>Standby</span>
+  </div>
+</header>
+
+<main>
+  <section class="hero reveal">
+    <p class="eyebrow">SMART CCTV · AUTOMATIC EVIDENCE CLIPS</p>
+    <h1>Koi ghusa,<br>clip <span>auto-save.</span></h1>
+    <p class="sub">Your phone or laptop camera becomes a watchful CCTV. The moment RakshaCam sees movement, it records the event, saves the clip with a timestamp, and keeps it in your evidence library.</p>
+    <div class="hero-cta">
+      <button class="btn primary" id="startCamBtn" type="button">▶ Start camera</button>
+      <button class="btn ghost" id="demoBtn" type="button">Try demo mode</button>
+    </div>
+    <p class="fineprint">Works in this browser tab — camera permission required. Clips stay on your device, nothing is uploaded.</p>
+  </section>
+
+  <section class="console reveal" aria-label="Live camera console">
+    <div class="feed-wrap" id="feedWrap">
+      <video id="feed" playsinline muted></video>
+      <canvas id="demoCanvas" hidden></canvas>
+      <canvas id="overlay"></canvas>
+      <div class="feed-empty" id="feedEmpty">
+        <div class="lens" aria-hidden="true"><span></span></div>
+        <p><strong>Camera is off</strong><br>Tap “Start camera”, or try demo mode to see auto-clipping in action.</p>
+      </div>
+      <div class="hud hud-tl"><span class="rec-dot" id="recDot"></span><span id="recLabel">STANDBY</span></div>
+      <div class="hud hud-tr" id="hudClock">--:--:--</div>
+      <div class="hud hud-bl" id="hudCam">CAM 01 · FRONT</div>
+      <div class="hud hud-br" id="hudMotion">MOTION 0%</div>
+      <div class="alert-flash" id="alertFlash" hidden>⚠ MOTION DETECTED — RECORDING CLIP</div>
+    </div>
+
+    <div class="meter-row">
+      <div class="meter">
+        <div class="meter-head"><span>Motion level</span><strong id="motionPct">0%</strong></div>
+        <div class="bar"><i id="motionBar"></i><b id="thresholdMark"></b></div>
+      </div>
+      <div class="stat"><strong id="statEvents">0</strong><span>events today</span></div>
+      <div class="stat"><strong id="statClips">0</strong><span>clips saved</span></div>
+    </div>
+
+    <div class="controls">
+      <label class="ctl">Sensitivity
+        <input type="range" id="sensitivity" min="1" max="100" value="55">
+        <small id="sensLabel">Balanced</small>
+      </label>
+      <label class="ctl">Clip length
+        <select id="clipLength">
+          <option value="6">6 seconds</option>
+          <option value="10" selected>10 seconds</option>
+          <option value="20">20 seconds</option>
+          <option value="30">30 seconds</option>
+        </select>
+        <small>after motion starts</small>
+      </label>
+      <label class="ctl switch-ctl">Alarm sound
+        <button class="switch" id="alarmToggle" type="button" role="switch" aria-checked="true"><span></span></button>
+        <small>beep on event</small>
+      </label>
+      <label class="ctl switch-ctl">Auto-arm
+        <button class="switch" id="armToggle" type="button" role="switch" aria-checked="true"><span></span></button>
+        <small>record on motion</small>
+      </label>
+    </div>
+
+    <div class="console-actions">
+      <button class="btn primary" id="armBtn" type="button">🛡 Arm system</button>
+      <button class="btn ghost" id="snapBtn" type="button">📸 Snapshot</button>
+      <button class="btn ghost" id="manualRecBtn" type="button">⏺ Record now</button>
+      <button class="btn danger-ghost" id="stopBtn" type="button">Stop camera</button>
+    </div>
+  </section>
+
+  <section class="library reveal" aria-label="Evidence library">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow">EVIDENCE LIBRARY</p>
+        <h2>Saved clips & snapshots</h2>
+      </div>
+      <button class="btn ghost small" id="clearBtn" type="button">Clear all</button>
+    </div>
+    <div class="empty" id="libEmpty">
+      <p><strong>No evidence yet — good sign.</strong><br>When motion is detected, clips will appear here automatically with date & time.</p>
+    </div>
+    <div class="clip-grid" id="clipGrid"></div>
+  </section>
+
+  <section class="log reveal" aria-label="Event log">
+    <p class="eyebrow">EVENT LOG</p>
+    <h2>What RakshaCam saw</h2>
+    <ul class="log-list" id="logList">
+      <li><time>--:--</time><span>System ready. Start the camera and arm the system.</span></li>
+    </ul>
+  </section>
+
+  <section class="how reveal">
+    <p class="eyebrow">HOW IT WORKS</p>
+    <h2>Professional flow, zero setup</h2>
+    <div class="how-grid">
+      <article><b>01</b><h3>Watch</h3><p>Point any phone or laptop camera at the door, shop counter or parking spot and arm the system.</p></article>
+      <article><b>02</b><h3>Detect</h3><p>Frame-by-frame motion analysis runs on-device. A person entering crosses your sensitivity threshold instantly.</p></article>
+      <article><b>03</b><h3>Auto-clip</h3><p>RakshaCam records the event clip automatically, stamps it with date & time, and saves it to the evidence library.</p></article>
+      <article><b>04</b><h3>Share proof</h3><p>Download any clip or snapshot and send it on WhatsApp or to the police — clear, timestamped evidence.</p></article>
+    </div>
+    <div class="honest">
+      <h3>Honest limits</h3>
+      <p>This is a browser-based smart CCTV: it works while this tab stays open on the camera device, and clips are stored on that device. For 24×7 multi-camera recording with cloud backup and phone alerts from anywhere, a dedicated DVR/NVR or a backend-connected version is the next step — ask and it can be built.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>RakshaCam · Smart CCTV in your browser · Clips never leave your device</p>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="script.js"></script>
+</body>
+</html>
