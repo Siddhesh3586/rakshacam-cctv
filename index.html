@@ -112,6 +112,63 @@
     </ul>
   </section>
 
+  <section class="nvr reveal" aria-label="Hikvision and Dahua NVR connection">
+    <p class="eyebrow">PRO MODE · HIKVISION / DAHUA NVR ON LAN</p>
+    <h2>Connect your real NVR cameras</h2>
+    <p class="sub">Browsers cannot play RTSP directly, so RakshaCam Pro uses a small free bridge (<strong>go2rtc</strong>) running on any always-on PC on the same LAN. The bridge converts your NVR streams for the browser and RakshaCam watches them for motion and auto-saves clips.</p>
+
+    <div class="nvr-grid">
+      <form class="nvr-form" id="nvrForm">
+        <label>Brand
+          <select id="nvrBrand">
+            <option value="hikvision">Hikvision NVR</option>
+            <option value="dahua">Dahua NVR</option>
+          </select>
+        </label>
+        <label>NVR IP address (LAN)
+          <input id="nvrIp" inputmode="decimal" placeholder="192.168.1.64" autocomplete="off">
+        </label>
+        <label>Username
+          <input id="nvrUser" placeholder="admin" autocomplete="off">
+        </label>
+        <label>Password <small>(stays in this browser only — never uploaded)</small>
+          <input id="nvrPass" type="password" placeholder="NVR password" autocomplete="off">
+        </label>
+        <label>Number of cameras
+          <input id="nvrChannels" type="number" min="1" max="32" value="4">
+        </label>
+        <label>Bridge address (go2rtc on your PC)
+          <input id="bridgeUrl" placeholder="http://192.168.1.10:1984" autocomplete="off">
+        </label>
+        <div class="nvr-actions">
+          <button class="btn primary" type="submit">Generate setup</button>
+          <button class="btn ghost" type="button" id="connectBridgeBtn">Connect bridge</button>
+        </div>
+        <p class="fineprint" id="bridgeStatus">Bridge not connected yet.</p>
+      </form>
+
+      <div class="nvr-out">
+        <h3>1 · RTSP stream URLs</h3>
+        <pre id="rtspOut">Fill the form and tap “Generate setup”.</pre>
+        <h3>2 · go2rtc config (go2rtc.yaml)</h3>
+        <pre id="go2rtcOut">Your ready-to-paste bridge config will appear here.</pre>
+        <div class="nvr-actions">
+          <button class="btn ghost small" type="button" id="copyConfigBtn">Copy config</button>
+          <button class="btn ghost small" type="button" id="downloadConfigBtn">Download go2rtc.yaml</button>
+        </div>
+        <h3>3 · Run the bridge on your PC</h3>
+        <ol class="steps">
+          <li>Download <strong>go2rtc</strong> (free, single file) from its GitHub releases on a PC connected to the same LAN as the NVR.</li>
+          <li>Save the generated <code>go2rtc.yaml</code> next to it and run go2rtc.</li>
+          <li>Enter the bridge address above (that PC's IP + <code>:1984</code>) and tap <strong>Connect bridge</strong>.</li>
+          <li>Your NVR cameras appear below — arm the system and motion clips auto-save here.</li>
+        </ol>
+      </div>
+    </div>
+
+    <div class="cam-grid" id="camGrid" hidden></div>
+  </section>
+
   <section class="how reveal">
     <p class="eyebrow">HOW IT WORKS</p>
     <h2>Professional flow, zero setup</h2>

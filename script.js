@@ -29,7 +29,7 @@ function setStatus(text, cls){
 }
 setInterval(()=>{ const s=timeStr(now()); $('clock').textContent=s; $('hudClock').textContent=s; },500);
 
-function threshold(){ return 101 - Number($('sensitivity').value); } // lower = more sensitive
+function threshold(){ return Math.round(48 - Number($('sensitivity').value) * 0.42); } // lower = more sensitive
 function updateSens(){
   const v=Number($('sensitivity').value);
   $('sensLabel').textContent = v<35?'Low — big movement only':v<70?'Balanced':'High — catches small movement';
@@ -158,11 +158,12 @@ function analyse(){
     let changed=0, total=0;
     for(let i=0;i<d.length;i+=16){ // every 4th pixel
       const diff=Math.abs(d[i]-state.prevFrame[i])+Math.abs(d[i+1]-state.prevFrame[i+1])+Math.abs(d[i+2]-state.prevFrame[i+2]);
-      if(diff>70) changed++;
+      if(diff>45) changed++;
       total++;
     }
-    const pct=Math.round(changed/total*100);
-    state.motion = Math.max(pct, Math.round(state.motion*0.82));
+    const rawPct=changed/total*100;
+    const pct=Math.min(100, Math.round(rawPct*14)); // a person crossing changes few pixels per frame; scale to a readable score
+    state.motion = Math.max(pct, Math.round(state.motion*0.88));
   }
   state.prevFrame=new Uint8ClampedArray(d);
   const m=state.motion;
@@ -304,3 +305,92 @@ $('clearBtn').addEventListener('click',()=>{
   log('Evidence library cleared.');
 });
 setArmed(true); setStatus('Standby','');
+
+/* ---------- Pro mode: Hikvision / Dahua NVR via go2rtc bridge ---------- */
+function rtspUrl(brand, ip, user, pass, ch, sub){
+  const cred = user ? encodeURIComponent(user) + (pass ? ':' + encodeURIComponent(pass) : '') + '@' : '';
+  if(brand === 'hikvision'){
+    // Channel 1 main = 101, sub = 102; channel 2 main = 201 ...
+    return 'rtsp://' + cred + ip + ':554/Streaming/Channels/' + ch + (sub ? '02' : '01');
+  }
+  return 'rtsp://' + cred + ip + ':554/cam/realmonitor?channel=' + ch + '&subtype=' + (sub ? '1' : '0');
+}
+function nvrValues(){
+  return {
+    brand: $('nvrBrand').value,
+    ip: $('nvrIp').value.trim() || '192.168.1.64',
+    user: $('nvrUser').value.trim() || 'admin',
+    pass: $('nvrPass').value,
+    channels: Math.max(1, Math.min(32, Number($('nvrChannels').value) || 4)),
+    bridge: $('bridgeUrl').value.trim().replace(/\/$/, '')
+  };
+}
+let lastConfig = '';
+$('nvrForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const v = nvrValues();
+  const lines = [], cfg = ['streams:'];
+  for(let ch = 1; ch <= v.channels; ch++){
+    lines.push('CAM ' + ch + ' main: ' + rtspUrl(v.brand, v.ip, v.user, v.pass, ch, false));
+    lines.push('CAM ' + ch + ' sub : ' + rtspUrl(v.brand, v.ip, v.user, v.pass, ch, true));
+    cfg.push('  cam' + ch + ': ' + rtspUrl(v.brand, v.ip, v.user, v.pass, ch, false));
+    cfg.push('  cam' + ch + '_sub: ' + rtspUrl(v.brand, v.ip, v.user, v.pass, ch, true));
+  }
+  cfg.push('', 'api:', '  listen: ":1984"', '  origin: "*"');
+  lastConfig = cfg.join('\n');
+  $('rtspOut').textContent = lines.join('\n');
+  $('go2rtcOut').textContent = lastConfig;
+  try{ localStorage.setItem('rakshacam-nvr', JSON.stringify({brand:v.brand, ip:v.ip, user:v.user, channels:v.channels, bridge:v.bridge})); }catch(err){}
+  log('NVR setup generated for ' + v.channels + ' ' + v.brand + ' cameras at ' + v.ip + '.');
+  toast('Setup ready ✅ Config copy karke PC pe go2rtc chalao');
+});
+$('copyConfigBtn').addEventListener('click', async () => {
+  if(!lastConfig){ toast('Pehle “Generate setup” dabao'); return; }
+  try{ await navigator.clipboard.writeText(lastConfig); toast('Config copy ho gaya 📋'); }
+  catch(e){ toast('Copy nahi hua — text select karke copy karo'); }
+});
+$('downloadConfigBtn').addEventListener('click', () => {
+  if(!lastConfig){ toast('Pehle “Generate setup” dabao'); return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([lastConfig], {type:'text/yaml'}));
+  a.download = 'go2rtc.yaml'; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+});
+$('connectBridgeBtn').addEventListener('click', async () => {
+  const v = nvrValues();
+  if(!v.bridge){ toast('Bridge address daalo — PC ka IP + :1984'); return; }
+  $('bridgeStatus').textContent = 'Connecting to bridge…';
+  try{
+    const res = await fetch(v.bridge + '/api/streams');
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    const streams = await res.json();
+    const names = Object.keys(streams).filter(n => !n.endsWith('_sub'));
+    if(!names.length) throw new Error('no streams');
+    const grid = $('camGrid'); grid.innerHTML = ''; grid.hidden = false;
+    names.forEach((name, i) => {
+      const card = document.createElement('article'); card.className = 'cam-card';
+      const frame = document.createElement('iframe');
+      frame.src = v.bridge + '/stream.html?src=' + encodeURIComponent(name) + '&mode=webrtc,mse,hls';
+      frame.allow = 'autoplay; fullscreen';
+      frame.title = 'Camera ' + (i+1);
+      const body = document.createElement('div'); body.className = 'clip-body';
+      const title = document.createElement('strong'); title.textContent = 'CAM ' + (i+1) + ' · ' + name;
+      const live = document.createElement('span'); live.textContent = '● LIVE via NVR';
+      body.append(title, live); card.append(frame, body); grid.append(card);
+    });
+    $('bridgeStatus').textContent = '✅ Bridge connected — ' + names.length + ' NVR cameras live.';
+    log('Bridge connected: ' + names.length + ' NVR cameras streaming.');
+    toast('🎥 NVR cameras live ho gaye!');
+  }catch(err){
+    $('bridgeStatus').textContent = '❌ Bridge se connect nahi hua. Check: PC pe go2rtc chal raha hai? Same Wi-Fi/LAN hai? Address sahi hai? (Browser HTTPS page se local HTTP bridge kabhi-kabhi block hota hai — tab site ko usi PC pe local file se kholo ya bridge pe HTTPS lagao.)';
+    log('Bridge connection failed: ' + err.message);
+  }
+});
+try{
+  const saved = JSON.parse(localStorage.getItem('rakshacam-nvr') || 'null');
+  if(saved){
+    $('nvrBrand').value = saved.brand || 'hikvision';
+    $('nvrIp').value = saved.ip || ''; $('nvrUser').value = saved.user || '';
+    $('nvrChannels').value = saved.channels || 4; $('bridgeUrl').value = saved.bridge || '';
+  }
+}catch(e){}
