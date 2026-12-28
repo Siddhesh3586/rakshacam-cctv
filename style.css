@@ -144,3 +144,6 @@ h1{text-transform:uppercase;letter-spacing:-.01em}
 section.library h2,section.log h2,section.how h2{text-transform:uppercase;letter-spacing:.04em}
 section.library h2::before{content:"▸ ";color:var(--red)}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+/* Batch 15 fix: hidden placeholder must actually hide in demo/camera mode */
+.feed-empty[hidden]{display:none!important}
+.hud{z-index:5}.hud-tl{gap:8px}.hud-bl{bottom:12px;left:12px}
